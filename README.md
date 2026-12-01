@@ -19,8 +19,8 @@
   - `add_4_10_4_11_idft.sce` — Bài tập bổ sung 4.10 & 4.11: Kiểm chứng IDTFT Hình P4.10 và biểu diễn tín hiệu phức $y(n)$
   - `run_all.sce` — Kịch bản chạy toàn bộ các bài mô phỏng và xuất tất cả đồ thị
 - `figures/` — Toàn bộ 15 đồ thị PNG xuất trực tiếp từ Scilab
-- `Lab6_Report.tex` — Mã nguồn LaTeX của báo cáo theo mẫu CO2036
-- `Lab6_Report.pdf` — Báo cáo hoàn chỉnh dạng PDF
+- `HK261_Report_L01_Lab6_2410053.tex` — Mã nguồn LaTeX của báo cáo theo mẫu CO2036 (HK261 - L01)
+- `HK261_Report_L01_Lab6_2410053.pdf` — Báo cáo hoàn chỉnh dạng PDF
 
 ## Hướng dẫn chạy trên Scilab
 

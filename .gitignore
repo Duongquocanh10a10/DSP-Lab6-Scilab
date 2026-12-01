@@ -1,0 +1,12 @@
+# Word temp lock files and original assignment PDFs/templates
+~$*
+*.tmp
+Lab 6/
+HCMUT_DSP_Report (3).pdf
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

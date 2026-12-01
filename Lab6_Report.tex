@@ -1,0 +1,579 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\geometry{a4paper, left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm}
+
+% Header & Footer matching HCMUT_DSP_Report template
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Xử Lý tín hiệu số}
+\chead{HK242}
+\rhead{CO2036}
+\rfoot{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+% Scilab code style
+\lstdefinestyle{scilab}{
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{teal},
+    stringstyle=\color{purple},
+    frame=single,
+    breaklines=true,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    backgroundcolor=\color{gray!5},
+    showstringspaces=false
+}
+
+\begin{document}
+
+% Title Block matching template
+\begin{center}
+    {\LARGE BÀI THỰC HÀNH XỬ LÝ TÍN HIỆU SỐ}\\[0.4cm]
+    {\large \textbf{Lab 6: Phân tích Tín hiệu và Hệ thống trong Miền Tần số}}\\[0.5cm]
+    {\large Dương Quốc Anh - 2410053}\\[0.35cm]
+    {\large 01/12/2026}
+\end{center}
+
+\vspace{0.5cm}
+
+\section*{Tổng Quan}
+Báo cáo này trình bày đầy đủ lời giải lý thuyết, mô phỏng bằng phần mềm \textbf{Scilab 2026.1.0} và kiểm chứng số học cho toàn bộ yêu cầu của \textbf{Bài thực hành số 6 (Lab 6)} môn Xử lý tín hiệu số (CO2036). Nội dung bao gồm 5 bài tập chính về biến đổi Fourier liên tục (CTFT), biến đổi Fourier rời rạc theo thời gian (DTFT), phân tích đáp ứng tần số của hệ thống LTI và tìm ngõ ra trong miền tần số, cùng 8 bài tập bổ sung (4.1, 4.2, 4.3, 4.4, 4.5, 4.9, 4.10, 4.11) trong tài liệu tham khảo Proakis \& Manolakis. Mọi công thức giải tích đều được kiểm chứng đối chiếu số học bằng Scilab với sai số cấp độ sai số máy ($\le 10^{-11}$).
+
+\section{Giới Thiệu}
+Phân tích tín hiệu và hệ thống trong miền tần số là nền tảng cốt lõi của Xử lý Tín hiệu Số (DSP). Thay vì biểu diễn tín hiệu đơn thuần theo thời gian $t$ hay chỉ số mẫu $n$, phép biến đổi Fourier phân rã tín hiệu thành tổng hợp các thành phần dao động điều hòa phức $e^{j\Omega t}$ hoặc $e^{j\omega n}$. Nhờ tính chất tích chập trong miền thời gian tương ứng với phép nhân trong miền tần số ($Y(\omega) = H(\omega)X(\omega)$), việc phân tích hệ thống LTI, thiết kế bộ lọc số và đánh giá công suất tín hiệu trở nên trực quan và hiệu quả hơn nhiều.
+
+\section{Mục Tiêu}
+Sau khi hoàn thành Bài thực hành số 6, sinh viên đạt được các mục tiêu sau:
+\begin{itemize}
+    \item Nắm vững định nghĩa, điều kiện hội tụ và các tính chất của Chuỗi Fourier (CTFS, DTFS) và Biến đổi Fourier (CTFT, DTFT), cũng như định lý Parseval.
+    \item Tính toán thành thạo biến đổi Fourier thuận và ngược cho các tín hiệu liên tục và rời rạc.
+    \item Xác định hàm đáp ứng tần số $H(\omega)$ của hệ thống LTI từ phương trình sai phân hoặc đáp ứng xung $h(n)$, đánh giá tính ổn định BIBO và tìm tín hiệu ngõ ra $y(n)$ bằng miền tần số.
+    \item Sử dụng thành thạo phần mềm Scilab để tính toán, vẽ phổ biên độ, phổ pha, phổ mật độ công suất và kiểm chứng kết quả giải tích.
+\end{itemize}
+
+\section{Phương Pháp}
+\subsection*{3.1 Công cụ phần mềm}
+Toàn bộ các bài toán mô phỏng, vẽ đồ thị và kiểm chứng số học được thực hiện trên \textbf{Scilab 2026.1.0} (\texttt{WScilex-cli.exe}). Tất cả 15 hình vẽ phổ biên độ, phổ pha và tín hiệu miền thời gian được xuất trực tiếp từ Scilab sang định dạng PNG độ phân giải cao bằng lệnh \texttt{xs2png}.
+
+\subsection*{3.2 Cơ sở lý thuyết}
+\begin{enumerate}
+    \item \textbf{Biến đổi Fourier thời gian liên tục (CTFT):}
+    \[
+        X_a(F) = \int_{-\infty}^{\infty} x_a(t) e^{-j2\pi F t}\,dt, \qquad
+        X_a(\Omega) = \int_{-\infty}^{\infty} x_a(t) e^{-j\Omega t}\,dt \quad (\Omega = 2\pi F).
+    \]
+    \item \textbf{Chuỗi Fourier thời gian liên tục (CTFS)} cho tín hiệu tuần hoàn chu kỳ $T_p = 1/F_0$:
+    \[
+        c_k = \frac{1}{T_p} \int_{T_p} x_a(t) e^{-j2\pi k F_0 t}\,dt, \qquad
+        P_x = \frac{1}{T_p}\int_{T_p} |x_a(t)|^2\,dt = \sum_{k=-\infty}^{\infty} |c_k|^2.
+    \]
+    \item \textbf{Chuỗi Fourier thời gian rời rạc (DTFS)} cho tín hiệu tuần hoàn chu kỳ $N$:
+    \[
+        c_k = \frac{1}{N}\sum_{n=0}^{N-1} x(n) e^{-j\frac{2\pi}{N}kn}, \qquad
+        P_x = \frac{1}{N}\sum_{n=0}^{N-1}|x(n)|^2 = \sum_{k=0}^{N-1}|c_k|^2.
+    \]
+    \item \textbf{Biến đổi Fourier thời gian rời rạc (DTFT)} và biến đổi ngược (IDTFT):
+    \[
+        X(\omega) = \sum_{n=-\infty}^{\infty} x(n)e^{-j\omega n}, \qquad
+        x(n) = \frac{1}{2\pi}\int_{-\pi}^{\pi} X(\omega) e^{j\omega n}\,d\omega.
+    \]
+    Với $X(\omega) = |X(\omega)|e^{j\angle X(\omega)}$, $|X(\omega)|$ là phổ biên độ và $\angle X(\omega) = \operatorname{atan2}(\operatorname{Im}\{X(\omega)\}, \operatorname{Re}\{X(\omega)\})$ là phổ pha.
+    \item \textbf{Hệ thống LTI trong miền tần số:} Với hệ thống ổn định BIBO ($\sum_{n=-\infty}^{\infty}|h(n)|<\infty$), ngõ ra thỏa $Y(\omega) = H(\omega)X(\omega)$.
+\end{enumerate}
+
+\section{Nội Dung Thực Hành}
+
+% =========================================================================
+\subsection{Bài 1 (Exercise 1): Biến đổi Fourier của tín hiệu liên tục}
+
+\subsubsection*{(a) Xung tam giác $x_1(t) = \begin{cases} 1 - \dfrac{|t|}{\tau}, & |t| \le \tau \\ 0, & |t| > \tau \end{cases}$}
+\textbf{Cách 1 (Tích phân trực tiếp):} Do $x_1(t)$ là hàm chẵn, thực:
+\begin{align*}
+    X_1(\Omega) &= \int_{-\tau}^{\tau}\left(1 - \frac{|t|}{\tau}\right)e^{-j\Omega t}\,dt
+    = 2\int_{0}^{\tau}\left(1 - \frac{t}{\tau}\right)\cos(\Omega t)\,dt.
+\end{align*}
+Áp dụng tích phân từng phần với $u = 1 - \frac{t}{\tau}$, $dv = \cos(\Omega t)\,dt \Rightarrow du = -\frac{1}{\tau}dt$, $v = \frac{\sin(\Omega t)}{\Omega}$:
+\begin{align*}
+    X_1(\Omega) &= 2\left[\left(1 - \frac{t}{\tau}\right)\frac{\sin(\Omega t)}{\Omega}\right]_0^\tau
+    + \frac{2}{\tau\Omega}\int_0^\tau \sin(\Omega t)\,dt \\
+    &= 0 + \frac{2}{\tau\Omega}\left[-\frac{\cos(\Omega t)}{\Omega}\right]_0^\tau
+    = \frac{2(1 - \cos(\Omega\tau))}{\tau\Omega^2}
+    = \frac{4\sin^2(\Omega\tau/2)}{\tau\Omega^2}
+    = \tau\left(\frac{\sin(\Omega\tau/2)}{\Omega\tau/2}\right)^2.
+\end{align*}
+\textbf{Cách 2 (Tính chất tích chập):} $x_1(t) = \frac{1}{\tau}\,p_{\tau}(t) * p_{\tau}(t)$ với $p_\tau(t) = 1$ khi $|t|\le \tau/2$ có $P_\tau(\Omega) = \tau\frac{\sin(\Omega\tau/2)}{\Omega\tau/2}$, suy ra ngay $X_1(\Omega) = \frac{1}{\tau}[P_\tau(\Omega)]^2$. Viết theo tần số $F = \Omega/(2\pi)$:
+\[
+    \boxed{X_1(\Omega) = \tau\left(\frac{\sin(\Omega\tau/2)}{\Omega\tau/2}\right)^2, \qquad
+    X_1(F) = \tau\left(\frac{\sin(\pi F\tau)}{\pi F\tau}\right)^2 = \tau\,\mathrm{sinc}^2(F\tau).}
+\]
+
+\subsubsection*{(b) Tín hiệu mũ phức $x_2(t) = e^{j\omega_0 t}$}
+Sử dụng định nghĩa hàm phân bố xung Dirac $\delta(\Omega)$ và tính chất biến đổi ngược:
+\[
+    \frac{1}{2\pi}\int_{-\infty}^{\infty} 2\pi\delta(\Omega - \omega_0)\,e^{j\Omega t}\,d\Omega = e^{j\omega_0 t}.
+\]
+Do đó biến đổi Fourier của $x_2(t) = e^{j\omega_0 t}$ là:
+\[
+    \boxed{X_2(\Omega) = 2\pi\delta(\Omega - \omega_0) \quad \Longleftrightarrow \quad X_2(F) = \delta(F - F_0) \ \text{với } F_0 = \frac{\omega_0}{2\pi}.}
+\]
+
+% =========================================================================
+\subsection{Bài 2 (Exercise 2): Biến đổi Fourier của tín hiệu rời rạc}
+
+\subsubsection*{(1) $x_1(n) = u(n) - u(n-6)$}
+Tín hiệu bằng $1$ với $n \in \{0,1,2,3,4,5\}$ và $0$ ở mọi nơi khác:
+\begin{align*}
+    X_1(\omega) &= \sum_{n=0}^{5} e^{-j\omega n} = \frac{1 - e^{-j6\omega}}{1 - e^{-j\omega}}
+    = \frac{e^{-j3\omega}(e^{j3\omega} - e^{-j3\omega})}{e^{-j\omega/2}(e^{j\omega/2} - e^{-j\omega/2})}
+    = \boxed{e^{-j\frac{5}{2}\omega}\,\frac{\sin(3\omega)}{\sin(\omega/2)}} \quad (X_1(0)=6).
+\end{align*}
+
+\subsubsection*{(2) $x_2(n) = 2^n u(-n)$}
+Đặt $m = -n \ge 0$, do $\left|\frac{1}{2}e^{j\omega}\right| = \frac{1}{2} < 1$ nên chuỗi hình học hội tụ tuyệt đối:
+\[
+    X_2(\omega) = \sum_{n=-\infty}^{0} 2^n e^{-j\omega n}
+    = \sum_{m=0}^{\infty}\left(\frac{1}{2}e^{j\omega}\right)^m
+    = \boxed{\frac{1}{1 - \frac{1}{2}e^{j\omega}} = \frac{2}{2 - e^{j\omega}}.}
+\]
+
+\subsubsection*{(3) $x_3(n) = \left(\frac{1}{4}\right)^n u(n+4)$}
+Vì $u(n+4) = 1 \Leftrightarrow n \ge -4$ và $\left|\frac{1}{4}e^{-j\omega}\right| = \frac{1}{4} < 1$:
+\[
+    X_3(\omega) = \sum_{n=-4}^{\infty}\left(\frac{1}{4}e^{-j\omega}\right)^n
+    = \frac{\left(\frac{1}{4}e^{-j\omega}\right)^{-4}}{1 - \frac{1}{4}e^{-j\omega}}
+    = \boxed{\frac{256\,e^{j4\omega}}{1 - \frac{1}{4}e^{-j\omega}}.}
+\]
+
+\subsubsection*{(4) $x_4(n) = \begin{cases} 2 - \frac{1}{2}n, & |n| \le 4 \\ 0, & |n| > 4 \end{cases}$}
+Các giá trị mẫu với $n = -4,\dots,4$ là $\{4,\,3.5,\,3,\,2.5,\,2,\,1.5,\,1,\,0.5,\,0\}$. Ghép cặp đối xứng $n = \pm k$ ($k=1,\dots,4$):
+\[
+    \left(2 - \frac{k}{2}\right)e^{-j\omega k} + \left(2 + \frac{k}{2}\right)e^{j\omega k}
+    = 4\cos(k\omega) + j\,k\sin(k\omega).
+\]
+Cộng thêm hạng tử tại $n=0$ bằng $2$, ta thu được:
+\[
+    X_4(\omega) = 2 + \sum_{k=1}^{4} 4\cos(k\omega) + j\sum_{k=1}^{4} k\sin(k\omega)
+    = \boxed{2\frac{\sin(4.5\omega)}{\sin(\omega/2)} + j\Big(\sin\omega + 2\sin 2\omega + 3\sin 3\omega + 4\sin 4\omega\Big).}
+\]
+(Tại $\omega = 0$: $X_4(0) = 18$. Cũng có thể viết phần ảo dưới dạng rút gọn bằng tính chất đạo hàm theo tần số $n\,r(n) \leftrightarrow j\frac{dR(\omega)}{d\omega}$ với $R(\omega) = \frac{\sin(4.5\omega)}{\sin(\omega/2)}$: $\operatorname{Im}\{X_4(\omega)\} = -\frac{1}{2}\frac{d}{d\omega}\left[\frac{\sin(4.5\omega)}{\sin(\omega/2)}\right]$.)
+
+\subsubsection*{(5) $x_5(n) = |a|^n \sin(\omega_0 n),\ |a| < 1$}
+\textbf{Nhận xét chặt chẽ về điều kiện hội tụ:} Nếu hiểu nguyên văn $x_5(n) = |a|^n \sin(\omega_0 n)$ trên toàn trục $-\infty < n < \infty$ với $0 < |a| < 1$, khi $n \to -\infty$ ta có $|a|^n \to +\infty$, nên chuỗi $\sum_{n=-\infty}^{\infty}|a|^n\sin(\omega_0 n)e^{-j\omega n}$ \textbf{phân kỳ} và DTFT không tồn tại (trừ trường hợp tầm thường $a=0 \Rightarrow X_5(\omega)=0$).
+
+\textbf{Dạng tín hiệu chuẩn theo giáo trình Proakis \& Manolakis (Bài 4.9e):} Đề bài xuất phát từ lỗi in kinh điển trong bài 4.9(e) của giáo trình, trong đó tín hiệu suy giảm hai phía đúng là $x_5(n) = |a|^{|n|}\sin(\omega_0 n)$ với $r = |a| < 1$. Ta có cặp biến đổi cơ bản:
+\[
+    r^{|n|} \longleftrightarrow \sum_{n=0}^{\infty} r^n e^{-j\omega n} + \sum_{n=-\infty}^{-1} r^{-n}e^{-j\omega n}
+    = \frac{1}{1 - re^{-j\omega}} + \frac{re^{j\omega}}{1 - re^{j\omega}} = \frac{1 - r^2}{1 - 2r\cos\omega + r^2}.
+\]
+Áp dụng công thức Euler $\sin(\omega_0 n) = \frac{1}{2j}(e^{j\omega_0 n} - e^{-j\omega_0 n})$ và tính chất dịch tần số:
+\[
+    \boxed{X_5(\omega) = \frac{1}{2j}\left[\frac{1 - |a|^2}{1 - 2|a|\cos(\omega - \omega_0) + |a|^2} - \frac{1 - |a|^2}{1 - 2|a|\cos(\omega + \omega_0) + |a|^2}\right].}
+\]
+(Nếu xét phiên bản nhân quả $x_5'(n) = |a|^n\sin(\omega_0 n)u(n)$ thì $X_5'(\omega) = \dfrac{|a|\sin\omega_0\,e^{-j\omega}}{1 - 2|a|\cos\omega_0\,e^{-j\omega} + |a|^2 e^{-j2\omega}}$.)
+
+% =========================================================================
+\subsection{Bài 3 (Exercise 3): Vẽ phổ biên độ và phổ pha trên Scilab}
+
+\subsubsection*{(a) $x_1(n) = 0.1^n u(n)$}
+\[
+    X_1(\omega) = \frac{1}{1 - 0.1e^{-j\omega}} = \frac{1}{(1 - 0.1\cos\omega) + j(0.1\sin\omega)},
+\]
+\[
+    |X_1(\omega)| = \frac{1}{\sqrt{1.01 - 0.2\cos\omega}}, \qquad
+    \angle X_1(\omega) = -\arctan\left(\frac{0.1\sin\omega}{1 - 0.1\cos\omega}\right).
+\]
+Giá trị biên độ cực đại tại $\omega = 0$: $|X_1(0)| = \frac{1}{0.9} \approx 1.1111$, cực tiểu tại $\omega = \pm\pi$: $|X_1(\pm\pi)| = \frac{1}{1.1} \approx 0.9091$. Phổ mang đặc trưng thông thấp nhẹ và hàm pha là hàm lẻ đối xứng qua gốc tọa độ.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/ex3_x1_spectrum.png}
+    \caption{Phổ biên độ và phổ pha của $x_1(n) = 0.1^n u(n)$ mô phỏng trên Scilab.}
+\end{figure}
+
+\subsubsection*{(b) $x_2(n) = \delta(n) + \delta(n-1) + \delta(n-2) + \delta(n-3)$}
+\[
+    X_2(\omega) = 1 + e^{-j\omega} + e^{-j2\omega} + e^{-j3\omega} = e^{-j\frac{3}{2}\omega}\frac{\sin(2\omega)}{\sin(\omega/2)},
+\]
+\[
+    |X_2(\omega)| = \left|\frac{\sin(2\omega)}{\sin(\omega/2)}\right|, \qquad
+    \angle X_2(\omega) = -\frac{3}{2}\omega + \pi\cdot \mathbb{I}\!\left(\frac{\sin(2\omega)}{\sin(\omega/2)} < 0\right) \pmod{2\pi}.
+\]
+Phổ biên độ đạt cực đại $|X_2(0)| = 4$, có các điểm không tại $\omega = \pm\frac{\pi}{2}, \pm\pi$. Phổ pha là hàm tuyến tính từng đoạn với độ dốc $-\frac{3}{2}$ (bộ lọc FIR trung bình trượt 4 điểm có pha tuyến tính tổng quát) và bước nhảy $\pi$ tại các điểm không $\omega = \pm\frac{\pi}{2}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/ex3_x2_spectrum.png}
+    \caption{Phổ biên độ và phổ pha của $x_2(n) = \delta(n)+\delta(n-1)+\delta(n-2)+\delta(n-3)$ trên Scilab.}
+\end{figure}
+
+\noindent\textbf{Mã nguồn Scilab (\texttt{scilab/ex3\_spectrums.sce}):}
+\lstinputlisting[style=scilab]{scilab/ex3_spectrums.sce}
+
+% =========================================================================
+\subsection{Bài 4 (Exercise 4): Đáp ứng tần số của hệ thống LTI bậc 2}
+Cho hệ thống LTI nhân quả mô tả bởi phương trình sai phân:
+\[
+    y(n) + 0.1y(n-1) + 0.2y(n-2) = x(n).
+\]
+\textbf{Kiểm tra ổn định BIBO:} Phương trình đặc trưng $z^2 + 0.1z + 0.2 = 0$ có hai điểm cực liên hợp phức:
+\[
+    p_{1,2} = \frac{-0.1 \pm j\sqrt{0.79}}{2} \approx -0.05 \pm j\,0.44441, \qquad |p_{1,2}| = \sqrt{0.2} \approx 0.44721 < 1.
+\]
+Cả hai điểm cực đều nằm bên trong vòng tròn đơn vị nên hệ thống ổn định BIBO và DTFT của đáp ứng xung $h(n)$ tồn tại. Lấy DTFT hai vế phương trình sai phân:
+\[
+    Y(\omega)\left(1 + 0.1e^{-j\omega} + 0.2e^{-j2\omega}\right) = X(\omega)
+    \implies \boxed{H(\omega) = \frac{Y(\omega)}{X(\omega)} = \frac{1}{1 + 0.1e^{-j\omega} + 0.2e^{-j2\omega}}.}
+\]
+Tách phần thực và phần ảo của mẫu số $D(\omega) = (1 + 0.1\cos\omega + 0.2\cos 2\omega) - j(0.1\sin\omega + 0.2\sin 2\omega)$:
+\[
+    |H(\omega)| = \frac{1}{\sqrt{(1 + 0.1\cos\omega + 0.2\cos 2\omega)^2 + (0.1\sin\omega + 0.2\sin 2\omega)^2}},
+\]
+\[
+    \angle H(\omega) = \arctan\left(\frac{0.1\sin\omega + 0.2\sin 2\omega}{1 + 0.1\cos\omega + 0.2\cos 2\omega}\right).
+\]
+Các điểm đặc trưng: $|H(0)| = \frac{1}{1.3} \approx 0.7692$, $|H(\pm\pi/2)| = \frac{1}{\sqrt{0.65}} \approx 1.2403$, $|H(\pm\pi)| = \frac{1}{1.1} \approx 0.9091$, và cộng hưởng nhẹ đạt cực đại $|H(\omega_{\max})| \approx 1.2579$ gần góc pha của cực ($\theta_p \approx \pm 1.683\text{ rad}$), thể hiện đặc tính bộ lọc thông dải (band-pass) yếu. Sai số giữa $H(\omega)$ giải tích và DTFT trực tiếp của đáp ứng xung đệ quy $h(n)$ ($n=0\dots 99$) chỉ là $8.89\times 10^{-16}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/ex4_lti_spectrum.png}
+    \caption{Phổ biên độ $|H(\omega)|$ và phổ pha $\angle H(\omega)$ của hệ thống LTI Bài 4.}
+\end{figure}
+
+\noindent\textbf{Mã nguồn Scilab (\texttt{scilab/ex4\_lti\_system.sce}):}
+\lstinputlisting[style=scilab]{scilab/ex4_lti_system.sce}
+
+% =========================================================================
+\subsection{Bài 5 (Exercise 5): Xác định ngõ ra $y(n)$ bằng Biến đổi Fourier}
+Cho hệ thống LTI có $h(n) = \delta(n) + \delta(n-1)$ và tín hiệu đầu vào $x(n) = 0.5^n u(n)$.
+\begin{enumerate}
+    \item \textbf{Biến đổi Fourier của $h(n)$ và $x(n)$:}
+    \[
+        H(\omega) = 1 + e^{-j\omega} = 2\cos\!\left(\frac{\omega}{2}\right)e^{-j\omega/2}, \qquad
+        X(\omega) = \frac{1}{1 - 0.5e^{-j\omega}}.
+    \]
+    \item \textbf{Phổ ngõ ra $Y(\omega)$:}
+    \[
+        Y(\omega) = H(\omega)X(\omega) = \frac{1 + e^{-j\omega}}{1 - 0.5e^{-j\omega}}
+        = \frac{1}{1 - 0.5e^{-j\omega}} + \frac{e^{-j\omega}}{1 - 0.5e^{-j\omega}}.
+    \]
+    Từ đó phổ biên độ và phổ pha:
+    \[
+        |Y(\omega)| = \frac{2|\cos(\omega/2)|}{\sqrt{1.25 - \cos\omega}}, \qquad
+        \angle Y(\omega) = -\frac{\omega}{2} - \arctan\!\left(\frac{0.5\sin\omega}{1 - 0.5\cos\omega}\right) \quad (|\omega|<\pi).
+    \]
+    \item \textbf{Biến đổi Fourier ngược tìm $y(n)$:} Sử dụng cặp $0.5^n u(n) \leftrightarrow \frac{1}{1 - 0.5e^{-j\omega}}$ và tính chất dịch thời gian:
+    \[
+        \boxed{y(n) = 0.5^n u(n) + 0.5^{n-1}u(n-1) = \begin{cases} 0, & n < 0 \\ 1, & n = 0 \\ 3\cdot (0.5)^n, & n \ge 1 \end{cases} = \delta(n) + 3(0.5)^n u(n-1).}
+    \]
+\end{enumerate}
+Kiểm chứng bằng Scilab cho thấy sai số giữa $y(n)$ giải tích và tích chập trực tiếp $h(n)*x(n)$ là $1.03\times 10^{-16}$, sai số phổ $|H(\omega)X(\omega) - \mathrm{DTFT}\{y(n)\}|_{\max} = 2.25\times 10^{-15}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/ex5_output_spectrum.png}
+    \caption{Phổ biên độ $|Y(\omega)|$ và phổ pha $\angle Y(\omega)$ của tín hiệu ngõ ra Bài 5.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/ex5_full_comparison.png}
+    \caption{So sánh phổ $X(\omega), H(\omega), Y(\omega)$ và tín hiệu ngõ ra $y(n)$ trong miền thời gian.}
+\end{figure}
+
+% =========================================================================
+\subsection{Bài Tập Bổ Sung (Additional Exercises: 4.1 -- 4.5, 4.9 -- 4.11)}
+
+\subsubsection*{4.6.1 Bài 4.1: Tín hiệu sin chỉnh lưu toàn kỳ (Fig. P4.1)}
+Từ Hình P4.1, tín hiệu tuần hoàn với chu kỳ cơ bản $T_p = \tau$ ($F_0 = 1/\tau$), có dạng $x_a(t) = A\left|\sin\left(\frac{\pi t}{\tau}\right)\right|$.
+\begin{enumerate}
+    \item[(a)] \textbf{Xác định phổ $X_a(F)$:} Hệ số chuỗi Fourier:
+    \begin{align*}
+        c_k &= \frac{1}{\tau}\int_0^\tau A\sin\!\left(\frac{\pi t}{\tau}\right)e^{-j2\pi k t/\tau}\,dt
+        \overset{u=\pi t/\tau}{=} \frac{A}{\pi}\int_0^\pi \frac{e^{ju}-e^{-ju}}{2j}e^{-j2ku}\,du \\
+        &= \frac{A}{2\pi j}\left[\frac{e^{j(1-2k)u}}{j(1-2k)} + \frac{e^{-j(1+2k)u}}{j(1+2k)}\right]_0^\pi
+        = \frac{A}{\pi}\left(\frac{1}{1-2k} + \frac{1}{1+2k}\right)
+        = \frac{2A}{\pi(1 - 4k^2)}.
+    \end{align*}
+    Do đó phổ liên tục gồm chuỗi xung Dirac:
+    \[
+        \boxed{X_a(F) = \sum_{k=-\infty}^{\infty} c_k\,\delta\!\left(F - \frac{k}{\tau}\right)
+        = \sum_{k=-\infty}^{\infty} \frac{2A}{\pi(1 - 4k^2)}\,\delta\!\left(F - \frac{k}{\tau}\right).}
+    \]
+    \item[(b)] \textbf{Công suất tín hiệu:}
+    \[
+        P_x = \frac{1}{\tau}\int_0^\tau A^2\sin^2\!\left(\frac{\pi t}{\tau}\right)dt
+        = \frac{A^2}{2\tau}\int_0^\tau \left[1 - \cos\!\left(\frac{2\pi t}{\tau}\right)\right]dt = \boxed{\frac{A^2}{2}.}
+    \]
+    \item[(c)] \textbf{Phổ mật độ công suất:} $|c_k|^2 = \dfrac{4A^2}{\pi^2(1 - 4k^2)^2}$ tại các tần số $F_k = \frac{k}{\tau}$ ($k\in\mathbb{Z}$), được minh họa trên Hình~\ref{fig:41}.
+    \item[(d)] \textbf{Kiểm chứng hệ thức Parseval:} Sử dụng đẳng thức tổng chuỗi kinh điển $\sum_{k=1}^{\infty}\frac{1}{(4k^2-1)^2} = \frac{\pi^2 - 8}{16}$:
+    \[
+        \sum_{k=-\infty}^{\infty} |c_k|^2 = \frac{4A^2}{\pi^2}\left(1 + 2\sum_{k=1}^{\infty}\frac{1}{(4k^2-1)^2}\right)
+        = \frac{4A^2}{\pi^2}\left(1 + \frac{\pi^2-8}{8}\right) = \frac{A^2}{2} = P_x.
+    \]
+    Kiểm chứng số trên Scilab với $A=1$ và $|k|\le 1000$ cho $P_{\text{freq}} = 0.5000000000$ (sai lệch $1.69\times 10^{-11}$).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/add_4_1_rectified.png}
+    \caption{Bài 4.1: Dạng sóng chỉnh lưu toàn kỳ và phổ mật độ công suất $|c_k|^2$.}\label{fig:41}
+\end{figure}
+
+\subsubsection*{4.6.2 Bài 4.2: Phổ biên độ và phổ pha CTFT ($a > 0$)}
+\begin{enumerate}
+    \item[(a)] $x_a(t) = Ae^{-at}u(t)$:
+    \[
+        X_a(F) = \int_0^\infty Ae^{-(a+j2\pi F)t}\,dt = \frac{A}{a + j2\pi F},
+        \qquad |X_a(F)| = \frac{A}{\sqrt{a^2 + (2\pi F)^2}},
+        \qquad \angle X_a(F) = -\arctan\!\left(\frac{2\pi F}{a}\right).
+    \]
+    \item[(b)] $x_a(t) = Ae^{-a|t|} = Ae^{-at}u(t) + Ae^{at}u(-t)$:
+    \[
+        X_a(F) = \frac{A}{a + j2\pi F} + \frac{A}{a - j2\pi F} = \frac{2aA}{a^2 + (2\pi F)^2}.
+    \]
+    Với $A>0, a>0$, $X_a(F)$ thực và dương trên toàn trục $F$, nên $|X_a(F)| = \frac{2aA}{a^2+(2\pi F)^2}$ và $\angle X_a(F) = 0$.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/add_4_2_ctft.png}
+    \caption{Bài 4.2: Phổ biên độ và phổ pha của $Ae^{-at}u(t)$ và $Ae^{-a|t|}$ ($A=1, a=1$).}
+\end{figure}
+
+\subsubsection*{4.6.3 Bài 4.3: Xung tam giác và tín hiệu tuần hoàn hóa ($T_p \ge 2\tau$)}
+\begin{enumerate}
+    \item[(a)] Như đã chứng minh ở Bài 1(a): $X_a(F) = \tau\left(\frac{\sin(\pi F\tau)}{\pi F\tau}\right)^2 \ge 0$ với mọi $F$, suy ra $|X_a(F)| = X_a(F)$ và $\angle X_a(F) = 0$ (không xác định tại các điểm không $F = k/\tau,\ k\ne 0$).
+    \item[(b)] Với tín hiệu tuần hoàn $x_p(t)$ chu kỳ $T_p \ge 2\tau$ sao cho $x_p(t) = x(t)$ khi $|t| < T_p/2$:
+    \[
+        c_k = \frac{1}{T_p}\int_{-T_p/2}^{T_p/2} x_p(t)e^{-j2\pi (k/T_p)t}\,dt
+        = \frac{1}{T_p}\int_{-\tau}^{\tau}\left(1 - \frac{|t|}{\tau}\right)e^{-j2\pi (k/T_p)t}\,dt
+        = \frac{\tau}{T_p}\left(\frac{\sin(\pi k\tau/T_p)}{\pi k\tau/T_p}\right)^2.
+    \]
+    \item[(c)] So sánh kết quả (a) và (b), khi thay $F = k/T_p$ vào $X_a(F)$ ta thấy ngay $c_k = \dfrac{1}{T_p}X_a\!\left(\dfrac{k}{T_p}\right)$. Đồ thị Hình~\ref{fig:43} minh họa trực quan các vạch phổ $c_k$ nằm chính xác trên đường bao $\frac{1}{T_p}X_a(F)$ (sai số $6.94\times 10^{-18}$).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/add_4_3_triangle.png}
+    \caption{Bài 4.3: Phổ $|X_a(F)|$, $\angle X_a(F)$ và kiểm chứng $c_k = \frac{1}{T_p}X_a(k/T_p)$ ($\tau=1, T_p=3$).}\label{fig:43}
+\end{figure}
+
+\subsubsection*{4.6.4 Bài 4.4: Tín hiệu rời rạc tuần hoàn $x(n) = \{\dots, 1, 0, 1, 2, \underset{\uparrow}{3}, 2, 1, 0, 1, \dots\}$}
+Tín hiệu tuần hoàn với chu kỳ cơ bản $N = 6$; một chu kỳ cho $n=0,\dots,5$ là $\{3, 2, 1, 0, 1, 2\}$.
+\begin{enumerate}
+    \item[(a)] \textbf{Hệ số chuỗi Fourier rời rạc (DTFS):}
+    \[
+        c_k = \frac{1}{6}\sum_{n=0}^{5} x(n)e^{-j\frac{2\pi}{6}kn}
+        = \frac{1}{6}\left[3 + 4\cos\!\left(\frac{\pi k}{3}\right) + 2\cos\!\left(\frac{2\pi k}{3}\right)\right].
+    \]
+    Thay $k=0,1,2,3,4,5$ ta được:
+    \[
+        \{c_k\}_{k=0}^{5} = \left\{\frac{3}{2},\ \frac{2}{3},\ 0,\ \frac{1}{6},\ 0,\ \frac{2}{3}\right\}.
+    \]
+    Do mọi $c_k$ đều thực và không âm nên $|c_k| = c_k$ và $\angle c_k = 0$ (với $c_k \ne 0$).
+    \item[(b)] \textbf{Kiểm chứng hệ thức Parseval:}
+    \[
+        P_{\text{time}} = \frac{1}{6}\sum_{n=0}^{5}|x(n)|^2 = \frac{3^2+2^2+1^2+0^2+1^2+2^2}{6} = \frac{19}{6} \approx 3.1667,
+    \]
+    \[
+        P_{\text{freq}} = \sum_{k=0}^{5}|c_k|^2 = \left(\frac{3}{2}\right)^2 + \left(\frac{2}{3}\right)^2 + 0 + \left(\frac{1}{6}\right)^2 + 0 + \left(\frac{2}{3}\right)^2 = \frac{81+16+1+16}{36} = \frac{114}{36} = \frac{19}{6}.
+    \]
+    Hai kết quả hoàn toàn bằng nhau (sai số Scilab $4.44\times 10^{-16}$).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/add_4_4_periodic_dt.png}
+    \caption{Bài 4.4: Tín hiệu tuần hoàn $x(n)$ ($N=6$), phổ biên độ $|c_k|$ và phổ pha $\angle c_k$.}
+\end{figure}
+
+\subsubsection*{4.6.5 Bài 4.5: Phổ mật độ công suất của $x(n) = 2 + 2\cos\frac{\pi n}{4} + \cos\frac{\pi n}{2} + \frac{1}{2}\cos\frac{3\pi n}{4}$}
+Tín hiệu có chu kỳ cơ bản $N = 8$ ($\omega_0 = \frac{\pi}{4}$). Dùng công thức Euler:
+\[
+    x(n) = 2 + e^{j\frac{\pi}{4}n} + e^{-j\frac{\pi}{4}n} + \frac{1}{2}e^{j\frac{2\pi}{4}n} + \frac{1}{2}e^{-j\frac{2\pi}{4}n} + \frac{1}{4}e^{j\frac{3\pi}{4}n} + \frac{1}{4}e^{-j\frac{3\pi}{4}n}.
+\]
+\begin{enumerate}
+    \item[(a)] Các hệ số $c_k$ và phổ mật độ công suất $|c_k|^2$ ($k = 0,\dots,7$):
+    \[
+        c_0 = 2,\quad c_1 = c_7 = 1,\quad c_2 = c_6 = \frac{1}{2},\quad c_3 = c_5 = \frac{1}{4},\quad c_4 = 0,
+    \]
+    \[
+        |c_0|^2 = 4,\quad |c_1|^2 = |c_7|^2 = 1,\quad |c_2|^2 = |c_6|^2 = \frac{1}{4},\quad |c_3|^2 = |c_5|^2 = \frac{1}{16},\quad |c_4|^2 = 0.
+    \]
+    \item[(b)] \textbf{Công suất trung bình của tín hiệu:}
+    \[
+        P_x = \sum_{k=0}^{7}|c_k|^2 = 4 + 2(1) + 2\!\left(\frac{1}{4}\right) + 2\!\left(\frac{1}{16}\right) = \boxed{\frac{53}{8} = 6.625.}
+    \]
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/add_4_5_power_spectrum.png}
+    \caption{Bài 4.5: Phổ mật độ công suất $|c_k|^2$ theo chỉ số hài $k$ và theo tần số $\omega_k$.}
+\end{figure}
+
+\subsubsection*{4.6.6 Bài 4.9: Biến đổi Fourier DTFT (a)--(h) và vẽ phổ cho (a), (f), (g)}
+Các câu (a), (b), (c), (e), (f) trùng với Bài 2 (Exercise 2) và đã được trình bày chi tiết ở Mục 4.2. Dưới đây trình bày đầy đủ 3 câu mới (d), (g), (h) cùng tóm tắt kiểm chứng số học cho cả 8 câu và đồ thị Scilab cho (a), (f), (g):
+\begin{itemize}
+    \item \textbf{(a)} $x(n) = u(n) - u(n-6) \implies X(\omega) = e^{-j\frac{5}{2}\omega}\dfrac{\sin(3\omega)}{\sin(\omega/2)}$.
+    \item \textbf{(b)} $x(n) = 2^n u(-n) \implies X(\omega) = \dfrac{1}{1 - \frac{1}{2}e^{j\omega}}$.
+    \item \textbf{(c)} $x(n) = \left(\frac{1}{4}\right)^n u(n+4) \implies X(\omega) = \dfrac{256e^{j4\omega}}{1 - \frac{1}{4}e^{-j\omega}}$.
+    \item \textbf{(d)} $x(n) = (\alpha^n \sin\omega_0 n)u(n),\ |\alpha|<1$:
+    \begin{align*}
+        X(\omega) &= \frac{1}{2j}\sum_{n=0}^{\infty}\left[\left(\alpha e^{j\omega_0}e^{-j\omega}\right)^n - \left(\alpha e^{-j\omega_0}e^{-j\omega}\right)^n\right] \\
+        &= \frac{1}{2j}\left(\frac{1}{1 - \alpha e^{-j(\omega-\omega_0)}} - \frac{1}{1 - \alpha e^{-j(\omega+\omega_0)}}\right)
+        = \boxed{\frac{\alpha\sin\omega_0\,e^{-j\omega}}{1 - 2\alpha\cos\omega_0\,e^{-j\omega} + \alpha^2 e^{-j2\omega}}.}
+    \end{align*}
+    \item \textbf{(e)} $x(n) = |\alpha|^n \sin\omega_0 n,\ |\alpha|<1$: Phân kỳ nếu xét nguyên văn trên $n\in\mathbb{Z}$ ($0<|\alpha|<1$); với dạng hai phía chuẩn $x(n) = |\alpha|^{|n|}\sin\omega_0 n$:
+    \[
+        X(\omega) = \frac{1}{2j}\left[\frac{1 - |\alpha|^2}{1 - 2|\alpha|\cos(\omega-\omega_0) + |\alpha|^2} - \frac{1 - |\alpha|^2}{1 - 2|\alpha|\cos(\omega+\omega_0) + |\alpha|^2}\right].
+    \]
+    \item \textbf{(f)} $x(n) = 2 - \frac{1}{2}n\ (|n|\le 4) \implies X(\omega) = 2\dfrac{\sin(4.5\omega)}{\sin(\omega/2)} + j\sum_{k=1}^{4}k\sin(k\omega)$.
+    \item \textbf{(g)} $x(n) = \{-2, -1, \underset{\uparrow}{0}, 1, 2\}$ (tín hiệu thực, lẻ):
+    \[
+        X(\omega) = -2e^{j2\omega} - e^{j\omega} + e^{-j\omega} + 2e^{-j2\omega}
+        = \boxed{-j(2\sin\omega + 4\sin 2\omega) = -2j\sin\omega(1 + 4\cos\omega).}
+    \]
+    Biên độ $|X(\omega)| = 2|\sin\omega(1+4\cos\omega)|$ bằng $0$ tại $\omega = 0, \pm\pi$ và $\omega = \pm\arccos(-1/4) \approx \pm 1.8235\text{ rad}$; pha chỉ nhận hai giá trị $\pm\frac{\pi}{2}$.
+    \item \textbf{(h)} $x(n) = A(2M+1 - |n|)$ với $|n|\le M$: Tách $2M + 1 - |n| = M + (M + 1 - |n|)$ gồm xung chữ nhật biên độ $AM$ độ rộng $2M+1$ cộng xung tam giác $A(M+1-|n|)$ (là tích chập của xung chữ nhật độ dài $M+1$ với phiên bản đảo thời gian của nó):
+    \[
+        \boxed{X(\omega) = AM\,\frac{\sin\!\left((M + \frac{1}{2})\omega\right)}{\sin(\omega/2)} + A\left(\frac{\sin\!\left(\frac{M+1}{2}\omega\right)}{\sin(\omega/2)}\right)^2,}
+    \]
+    với $X(0) = A(3M^2 + 3M + 1)$.
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \caption{Kiểm chứng số học trên Scilab cho tất cả 8 câu của Bài 4.9}
+    \begin{tabular}{cccc}
+        \toprule
+        \textbf{Câu} & \textbf{Tham số kiểm chứng} & \textbf{Sai số cực đại $|X_{\text{ana}} - X_{\text{num}}|$} & \textbf{Kết luận} \\
+        \midrule
+        4.9(a) & $n\in[0,5]$ & $1.83\times 10^{-15}$ & Khớp tuyệt đối \\
+        4.9(b) & $n\in[-60,0]$ & $8.89\times 10^{-16}$ & Khớp tuyệt đối \\
+        4.9(c) & $n\in[-4,60]$ & $1.17\times 10^{-13}$ & Khớp tuyệt đối \\
+        4.9(d) & $\alpha=0.5, \omega_0=\pi/3$ & $3.43\times 10^{-16}$ & Khớp tuyệt đối \\
+        4.9(e) & $|\alpha|^{|n|},\ r=0.5, \omega_0=\pi/3$ & $6.68\times 10^{-16}$ & Khớp tuyệt đối \\
+        4.9(f) & $n\in[-4,4]$ & $7.12\times 10^{-15}$ & Khớp tuyệt đối \\
+        4.9(g) & $n\in[-2,2]$ & $8.88\times 10^{-16}$ & Khớp tuyệt đối \\
+        4.9(h) & $A=1, M=4$ & $1.42\times 10^{-14}$ & Khớp tuyệt đối \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figures/add_4_9a_spectrum.png}
+    \caption{Bài 4.9(a): Phổ biên độ và phổ pha của $x(n) = u(n) - u(n-6)$.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figures/add_4_9f_spectrum.png}
+    \caption{Bài 4.9(f): Phổ biên độ và phổ pha của $x(n) = 2 - \frac{1}{2}n\ (|n|\le 4)$.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figures/add_4_9g_spectrum.png}
+    \caption{Bài 4.9(g): Phổ biên độ và phổ pha của $x(n) = \{-2, -1, 0, 1, 2\}$.}
+\end{figure}
+
+\subsubsection*{4.6.7 Bài 4.10: Biến đổi Fourier ngược (IDTFT)}
+\begin{enumerate}
+    \item[(a)] \textbf{Bộ lọc thông cao lý tưởng} $X(\omega) = 1 - X_{\text{LP},\omega_0}(\omega)$:
+    \[
+        \boxed{x(n) = \delta(n) - \frac{\sin(\omega_0 n)}{\pi n} = \begin{cases} 1 - \dfrac{\omega_0}{\pi}, & n = 0 \\ -\dfrac{\sin(\omega_0 n)}{\pi n}, & n \ne 0. \end{cases}}
+    \]
+    \item[(b)] $X(\omega) = \cos^2\omega = \frac{1}{2} + \frac{1}{2}\cos(2\omega) = \frac{1}{4}e^{j2\omega} + \frac{1}{2} + \frac{1}{4}e^{-j2\omega}$:
+    \[
+        \boxed{x(n) = \frac{1}{4}\delta(n+2) + \frac{1}{2}\delta(n) + \frac{1}{4}\delta(n-2).}
+    \]
+    \item[(c)] \textbf{Bộ lọc thông dải lý tưởng} $X(\omega) = 1$ trên $\omega_0 - \frac{\delta\omega}{2} \le |\omega| \le \omega_0 + \frac{\delta\omega}{2}$:
+    \[
+        x(n) = \frac{1}{\pi}\int_{\omega_0-\delta\omega/2}^{\omega_0+\delta\omega/2}\cos(\omega n)\,d\omega
+        = \boxed{\begin{cases} \dfrac{\delta\omega}{\pi}, & n = 0 \\[6pt] \dfrac{2\cos(\omega_0 n)\sin(\frac{\delta\omega}{2}n)}{\pi n}, & n \ne 0. \end{cases}}
+    \]
+    \item[(d)] \textbf{Phổ Hình P4.10:} $X(\omega)$ chẵn trên $[-\pi,\pi]$, phân tích thành tổng hai bộ lọc thông thấp và hai bộ lọc thông cao:
+    \[
+        X(\omega) = X_{\text{LP},\frac{\pi}{8}}(\omega) + X_{\text{LP},\frac{3\pi}{8}}(\omega) + X_{\text{HP},\frac{6\pi}{8}}(\omega) + X_{\text{HP},\frac{7\pi}{8}}(\omega).
+    \]
+    Áp dụng tính tuyến tính của IDTFT:
+    \[
+        \boxed{x(n) = \begin{cases} \dfrac{7}{8}, & n = 0 \\[8pt] \dfrac{\sin\!\left(\frac{\pi n}{8}\right) + \sin\!\left(\frac{3\pi n}{8}\right) - \sin\!\left(\frac{6\pi n}{8}\right) - \sin\!\left(\frac{7\pi n}{8}\right)}{\pi n}, & n \ne 0. \end{cases}}
+    \]
+    Hình~\ref{fig:410d} xác nhận phổ tái tạo từ $x(n)$ ($|n|\le 200$) hội tụ chính xác về dạng bậc thang của Hình P4.10 (có gợn sóng Gibbs tại các điểm gián đoạn).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/add_4_10d_verify.png}
+    \caption{Bài 4.10(d): Tín hiệu $x(n)$ và kiểm chứng tái tạo phổ $X(\omega)$ đối chiếu Hình P4.10.}\label{fig:410d}
+\end{figure}
+
+\subsubsection*{4.6.8 Bài 4.11: Xác định và vẽ $y(n)$ từ $Y(\omega) = X_I(\omega) + X_R(\omega)e^{j2\omega}$}
+Cho $x(n) = \{1, 0, -1, \underset{\uparrow}{2}, 3\}$ ($n=-3,-2,-1,0,1$). Phân rã $x(n)$ thành phần chẵn $x_e(n) = \frac{1}{2}[x(n)+x(-n)]$ và phần lẻ $x_o(n) = \frac{1}{2}[x(n)-x(-n)]$:
+\[
+    x_e(n) \longleftrightarrow X_R(\omega), \qquad x_o(n) \longleftrightarrow jX_I(\omega).
+\]
+Từ tính chất dịch thời gian và tính tuyến tính:
+\[
+    X_I(\omega) = -j\,[jX_I(\omega)] \longleftrightarrow -j\,x_o(n), \qquad
+    X_R(\omega)e^{j2\omega} \longleftrightarrow x_e(n+2).
+\]
+Do đó $y(n) = x_e(n+2) - j\,x_o(n)$ là tín hiệu \textbf{giá trị phức} trên $n\in[-5, 3]$:
+\begin{table}[H]
+    \centering
+    \caption{Bảng giá trị từng mẫu của $x_e(n)$, $x_o(n)$, $x_e(n+2)$ và $y(n)$ trong Bài 4.11}
+    \begin{tabular}{crrrrrrrrr}
+        \toprule
+        $n$ & $-5$ & $-4$ & $-3$ & $-2$ & $-1$ & $0$ & $1$ & $2$ & $3$ \\
+        \midrule
+        $x(n)$ & $0$ & $0$ & $1$ & $0$ & $-1$ & $2$ & $3$ & $0$ & $0$ \\
+        $x_e(n)$ & $0$ & $0$ & $0.5$ & $0$ & $1$ & $2$ & $1$ & $0$ & $0.5$ \\
+        $x_o(n)$ & $0$ & $0$ & $0.5$ & $0$ & $-2$ & $0$ & $2$ & $0$ & $-0.5$ \\
+        $x_e(n+2)$ & $0.5$ & $0$ & $1$ & $2$ & $1$ & $0$ & $0.5$ & $0$ & $0$ \\
+        $-j\,x_o(n)$ & $0$ & $0$ & $-0.5j$ & $0$ & $2j$ & $0$ & $-2j$ & $0$ & $0.5j$ \\
+        \midrule
+        $\mathbf{y(n)}$ & $\mathbf{0.5}$ & $\mathbf{0}$ & $\mathbf{1 - 0.5j}$ & $\mathbf{2}$ & $\mathbf{1 + 2j}$ & $\mathbf{0}$ & $\mathbf{0.5 - 2j}$ & $\mathbf{0}$ & $\mathbf{0.5j}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+Kiểm chứng bằng Scilab cho sai số cực đại $|\mathrm{DTFT}\{y(n)\} - [X_I(\omega)+X_R(\omega)e^{j2\omega}]| = 1.99\times 10^{-15}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/add_4_11_signal_y.png}
+    \caption{Bài 4.11: Biểu diễn phần thực, phần ảo và biên độ của tín hiệu $y(n)$.}
+\end{figure}
+
+% =========================================================================
+\section{Bàn Luận}
+Qua quá trình thực hiện và kiểm chứng toàn bộ các bài tập chính (Bài 1--5) cùng 8 bài tập bổ sung (4.1--4.5, 4.9--4.11) trong Lab 6, ta rút ra một số kết luận quan trọng:
+\begin{itemize}
+    \item \textbf{Tính đối xứng của phổ:} Mọi tín hiệu thực đều có phổ biên độ chẵn ($|X(-\omega)| = |X(\omega)|$) và phổ pha lẻ ($\angle X(-\omega) = -\angle X(\omega)$). Nếu tín hiệu thực chẵn (như 4.2b, 4.3, 4.4, 4.9h) thì phổ hoàn toàn thực; nếu tín hiệu thực lẻ (như 4.9g) thì phổ thuần ảo.
+    \item \textbf{Liên hệ giữa phân tích giải tích và mô phỏng số:} Việc kiểm chứng trực tiếp trên Scilab không chỉ trực quan hóa hình dạng phổ (đặc tính thông thấp ở Bài 3 \& 5, cộng hưởng thông dải nhẹ ở Bài 4, hiện tượng Gibbs ở Bài 4.10d) mà còn phát hiện chính xác các điều kiện toán học tinh tế (như điều kiện hội tụ ở Bài 2.5 / 4.9e và tính chất phức của $y(n)$ ở Bài 4.11).
+    \item \textbf{Định hướng phát triển kỹ năng:} Từ nền tảng phân tích DTFT và đáp ứng tần số $H(\omega)$ trong Lab 6, sinh viên có thể tiếp tục phát triển sang biến đổi Fourier rời rạc (DFT/FFT) cho xử lý tín hiệu thời gian thực, thiết kế bộ lọc số FIR/IIR bằng phương pháp cửa sổ hoặc biến đổi song tuyến, và ứng dụng phân tích phổ tín hiệu âm thanh/sinh học trên Scilab hoặc Python.
+\end{itemize}
+
+\section{Tài Liệu Tham Khảo}
+\begin{enumerate}
+    \item John G. Proakis \& Dimitris G. Manolakis, \textit{Digital Signal Processing: Principles, Algorithms, and Applications}, 4th Edition, Pearson Prentice Hall (Chương 4: Frequency Analysis of Signals).
+    \item Tài liệu hướng dẫn thực hành môn Xử lý tín hiệu số (CO2036), Khoa Khoa học và Kỹ thuật Máy tính, Trường Đại học Bách Khoa -- ĐHQG TP.HCM (\texttt{DSP2627 - Lab 6.docx}).
+    \item Scilab Documentation (Scilab 2026.1.0), \url{https://help.scilab.org/}.
+    \item Mã nguồn Scilab cho toàn bộ các bài thực hành Lab 6 (thư mục \texttt{scilab/} đi kèm): \url{https://github.com/Duongquocanh10a10/DSP-Lab6-Scilab}.
+\end{enumerate}
+
+\end{document}
